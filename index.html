@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Wähnerei Cold Call Manager</title>
+<!-- Tailwind CSS via CDN -->
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      colors: {
+        primary: '#d80000'
+      }
+    }
+  }
+};
+</script>
+<!-- Framer Motion -->
+<script src="https://unpkg.com/framer-motion/dist/framer-motion.umd.js"></script>
+<!-- Lucide React icons -->
+<script src="https://unpkg.com/lucide-react/dist/umd/lucide-react.min.js"></script>
+<!-- React and ReactDOM -->
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<!-- Babel for JSX -->
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body class="bg-neutral-50 p-6">
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect } = React;
+const { motion, AnimatePresence } = window['framer-motion'];
+const { X, PlusCircle } = lucideReact;
+
+// Main App Component
+function ColdCallApp() {
+  const [leads, setLeads] = useState([]);
+  const [selectedLead, setSelectedLead] = useState(null);
+  const [showForm, setShowForm] = useState(false);
+
+  const emptyForm = {
+    id: null,
+    company: "",
+    contact: "",
+    phone: "",
+    email: "",
+    address: "",
+    industry: "",
+    status: "",
+    nextCall: "",
+    notes: "",
+    reason: "",
+    result: "",
+  };
+
+  const [form, setForm] = useState(emptyForm);
+
+  useEffect(() => {
+    const storedLeads = localStorage.getItem("waehnereiLeads");
+    if (storedLeads) setLeads(JSON.parse(storedLeads));
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem("waehnereiLeads", JSON.stringify(leads));
+  }, [leads]);
+
+  const industries = [
+    "Handwerk",
+    "Dienstleistungen",
+    "Gastgewerbe",
+    "Immobilien",
+    "Einzelhandel",
+    "Hotel",
+    "Sonstiges",
+  ];
+
+  const statuses = [
+    "Noch nicht kontaktiert",
+    "Angerufen – keine Antwort",
+    "Gespräch geführt",
+    "Kein Interesse",
+    "Termin vereinbart",
+    "Nachfassen nötig",
+  ];
+
+  const noInterestReasons = [
+    "Haben bereits jemanden",
+    "Kein Bedarf aktuell",
+    "Kein Budget",
+    "Falsche Ansprechperson",
+    "Sonstiges",
+  ];
+
+  const results = ["Deal abgeschlossen", "Kein Deal", "Noch offen"];
+
+  const handleChange = (key, value) => {
+    setForm((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const handleSave = () => {
+    if (!form.company) {
+      alert("Bitte Unternehmensname eingeben.");
+      return;
+    }
+
+    if (form.id) {
+      setLeads((prev) => prev.map((l) => (l.id === form.id ? form : l)));
+    } else {
+      setLeads((prev) => [...prev, { ...form, id: Date.now() }]);
+    }
+
+    setForm(emptyForm);
+    setShowForm(false);
+    setSelectedLead(null);
+  };
+
+  const handleSelectLead = (lead) => {
+    setSelectedLead(lead);
+  };
+
+  const handleDelete = (id) => {
+    if (!confirm("Diesen Lead wirklich löschen?")) return;
+
+    setLeads((prev) => {
+      const updated = prev.filter((l) => l.id !== id);
+      localStorage.setItem("waehnereiLeads", JSON.stringify(updated));
+      return updated;
+    });
+
+    setSelectedLead(null);
+    setShowForm(false);
+    setForm(emptyForm);
+  };
+
+  const openForm = (lead = null) => {
+    if (lead) setForm(lead);
+    else setForm(emptyForm);
+    setShowForm(true);
+  };
+
+  return (
+    <div className="min-h-screen">
+      {/* Header */}
+      <header className="flex justify-between items-center mb-6">
+        <h1 className="text-2xl md:text-3xl font-bold text-primary">
+          Wähnerei – Cold Call Manager
+        </h1>
+        <button
+          onClick={() => openForm()}
+          className="flex items-center gap-2 bg-primary text-white px-4 py-2 rounded hover:bg-red-700 transition"
+        >
+          <PlusCircle className="w-5 h-5" /> Neuer Lead
+        </button>
+      </header>
+
+      {/* Lead Overview */}
+      <div className="grid md:grid-cols-3 sm:grid-cols-2 gap-4">
+        {leads.map((lead) => (
+          <div
+            key={lead.id}
+            onClick={() => handleSelectLead(lead)}
+            className="bg-white border rounded-lg p-4 shadow hover:shadow-md cursor-pointer transition"
+          >
+            <h2 className="font-semibold text-lg">{lead.company}</h2>
+            <p className="text-sm text-gray-600">{lead.industry}</p>
+            <span className="text-xs bg-gray-200 rounded px-2 py-1 mt-2 inline-block">
+              {lead.status || "Kein Status"}
+            </span>
+          </div>
+        ))}
+        {leads.length === 0 && (
+          <p className="text-gray-500 italic">Keine Leads vorhanden</p>
+        )}
+      </div>
+
+      {/* Detail View */}
+      <AnimatePresence>
+        {selectedLead && (
+          <motion.div
+            initial={{ x: "100%" }}
+            animate={{ x: 0 }}
+            exit={{ x: "100%" }}
+            className="fixed right-0 top-0 h-full w-full max-w-md bg-white shadow-2xl z-50 p-6 overflow-y-auto"
+          >
+            <button
+              onClick={() => setSelectedLead(null)}
+              className="absolute top-4 right-4 hover:opacity-70"
+            >
+              <X />
+            </button>
+
+            <h2 className="text-2xl font-semibold text-primary mb-4">
+              {selectedLead.company}
+            </h2>
+
+            <div className="space-y-3 text-sm">
+              <p>
+                <strong>Kontakt:</strong> {selectedLead.contact || "-"}
+              </p>
+              <p>
+                <strong>Telefon:</strong>{" "}
+                {selectedLead.phone ? (
+                  <a
+                    href={"tel:" + selectedLead.phone}
+                    className="text-blue-600 underline"
+                  >
+                    {selectedLead.phone}
+                  </a>
+                ) : (
+                  "-"
+                )}
+              </p>
+              <p>
+                <strong>E-Mail:</strong>{" "}
+                {selectedLead.email ? (
+                  <a
+                    href={"mailto:" + selectedLead.email}
+                    className="text-blue-600 underline"
+                  >
+                    {selectedLead.email}
+                  </a>
+                ) : (
+                  "-"
+                )}
+              </p>
+              <p>
+                <strong>Adresse:</strong> {selectedLead.address || "-"}
+              </p>
+              <p>
+                <strong>Branche:</strong> {selectedLead.industry || "-"}
+              </p>
+              <p>
+                <strong>Status:</strong> {selectedLead.status || "-"}
+              </p>
+              <p>
+                <strong>Nächster Anruf:</strong> {selectedLead.nextCall || "-"}
+              </p>
+              {selectedLead.status === "Kein Interesse" && (
+                <p>
+                  <strong>Grund:</strong> {selectedLead.reason || "-"}
+                </p>
+              )}
+              {selectedLead.status === "Termin vereinbart" && (
+                <p>
+                  <strong>Ergebnis:</strong> {selectedLead.result || "-"}
+                </p>
+              )}
+              <p>
+                <strong>Notizen:</strong> {selectedLead.notes || "-"}
+              </p>
+
+              <div className="flex space-x-3 mt-5">
+                <button
+                  onClick={() => openForm(selectedLead)}
+                  className="bg-primary text-white px-4 py-2 rounded hover:bg-red-700"
+                >
+                  Bearbeiten
+                </button>
+                <button
+                  onClick={() => handleDelete(selectedLead.id)}
+                  className="border border-red-400 text-red-600 px-4 py-2 rounded hover:bg-red-50"
+                >
+                  Löschen
+                </button>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Add/Edit Form */}
+      <AnimatePresence>
+        {showForm && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 20 }}
+            className="fixed inset-0 bg-black/40 flex justify-center items-center z-50"
+          >
+            <div className="bg-white w-full max-w-lg rounded-xl shadow-xl p-6 relative">
+              <button
+                onClick={() => setShowForm(false)}
+                className="absolute top-4 right-4 hover:opacity-70"
+              >
+                <X />
+              </button>
+              <h2 className="text-xl font-semibold text-primary mb-4">
+                {form.id ? "Lead bearbeiten" : "Neuer Lead"}
+              </h2>
+
+              <div className="space-y-3">
+                <input
+                  placeholder="Unternehmen"
+                  value={form.company}
+                  onChange={(e) => handleChange("company", e.target.value)}
+                  className="w-full border rounded px-3 py-2"
+                />
+                <input
+                  placeholder="Ansprechpartner"
+                  value={form.contact}
+                  onChange={(e) => handleChange("contact", e.target.value)}
+                  className="w-full border rounded px-3 py-2"
+                />
+                <input
+                  placeholder="Telefonnummer"
+                  value={form.phone}
+                  onChange={(e) => handleChange("phone", e.target.value)}
+                  className="w-full border rounded px-3 py-2"
+                />
+                <input
+                  placeholder="E-Mail"
+                  value={form.email}
+                  onChange={(e) => handleChange("email", e.target.value)}
+                  className="w-full border rounded px-3 py-2"
+                />
+                <input
+                  placeholder="Adresse"
+                  value={form.address}
+                  onChange={(e) => handleChange("address", e.target.value)}
+                  className="w-full border rounded px-3 py-2"
+                />
+                <select
+                  value={form.industry}
+                  onChange={(e) => handleChange("industry", e.target.value)}
+                  className="w-full border rounded px-3 py-2"
+                >
+                  <option value="">Branche wählen</option>
+                  {industries.map((i) => (
+                    <option key={i}>{i}</option>
+                  ))}
+                </select>
+                <select
+                  value={form.status}
+                  onChange={(e) => handleChange("status", e.target.value)}
+                  className="w-full border rounded px-3 py-2"
+                >
+                  <option value="">Status wählen</option>
+                  {statuses.map((s) => (
+                    <option key={s}>{s}</option>
+                  ))}
+                </select>
+                {form.status === "Kein Interesse" && (
+                  <select
+                    value={form.reason}
+                    onChange={(e) => handleChange("reason", e.target.value)}
+                    className="w-full border rounded px-3 py-2"
+                  >
+                    <option value="">Grund auswählen</option>
+                    {noInterestReasons.map((r) => (
+                      <option key={r}>{r}</option>
+                    ))}
+                  </select>
+                )}
+                {form.status === "Termin vereinbart" && (
+                  <select
+                    value={form.result}
+                    onChange={(e) => handleChange("result", e.target.value)}
+                    className="w-full border rounded px-3 py-2"
+                  >
+                    <option value="">Ergebnis auswählen</option>
+                    {results.map((r) => (
+                      <option key={r}>{r}</option>
+                    ))}
+                  </select>
+                )}
+                <input
+                  placeholder="Nächster Anruf (z.B. 12.05. oder 'im Frühjahr')"
+                  value={form.nextCall}
+                  onChange={(e) => handleChange("nextCall", e.target.value)}
+                  className="w-full border rounded px-3 py-2"
+                />
+                <textarea
+                  placeholder="Notizen"
+                  value={form.notes}
+                  onChange={(e) => handleChange("notes", e.target.value)}
+                  className="w-full border rounded px-3 py-2"
+                  rows="3"
+                ></textarea>
+
+                <div className="flex justify-end gap-3 pt-3">
+                  <button
+                    onClick={() => setShowForm(false)}
+                    className="border px-4 py-2 rounded"
+                  >
+                    Abbrechen
+                  </button>
+                  <button
+                    onClick={handleSave}
+                    className="bg-primary text-white px-4 py-2 rounded hover:bg-red-700"
+                  >
+                    Speichern
+                  </button>
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+ReactDOM.render(<ColdCallApp />, document.getElementById("root"));
+</script>
+</body>
+</html>
